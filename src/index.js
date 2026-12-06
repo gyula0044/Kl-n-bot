@@ -355,4 +355,7 @@ client.on("interactionCreate", async interaction => {
   }
 });
 
-client.login(TOKEN).catch(error => {\n  console.error("Discord bejelentkezési hiba:", error);\n  process.exit(1);\n});
+client.login(TOKEN).catch(error => {
+  console.error("Discord bejelentkezési hiba:", error);
+  process.exit(1);
+});
