@@ -24,7 +24,7 @@ A Discord bot folyamatosan futó kapcsolatot tart fenn, ezért Renderen Backgrou
 3. Root Directory: hagyd üresen (a projekt a repository gyökerében van).
 4. Runtime: Node.
 5. Build Command: `npm install`.
-6. Start Command: `npm run register && npm start`.
+6. Start Command: `npm start` (a parancsok regisztrálása automatikusan megtörténik induláskor).
 7. A Render Environment részén állítsd be:
    - `DISCORD_TOKEN` – a bot tokenje (titkos; soha ne töltsd fel GitHubra)
    - `CLIENT_ID` – Discord Application ID
