@@ -27,7 +27,7 @@ A Discord bot folyamatosan futó kapcsolatot tart fenn, ezért Renderen Backgrou
 6. Start Command: `npm start` (a parancsok regisztrálása automatikusan megtörténik induláskor).
 7. A Render Environment részén állítsd be:
    - `DISCORD_TOKEN` – a bot tokenje (titkos; soha ne töltsd fel GitHubra)
-   - `CLIENT_ID` – Discord Application ID
+   - A `CLIENT_ID` beállítása nem szükséges; a bot Application ID-je a kódban szerepel.
    - `GUILD_ID` – a Discord-szerver azonosítója
    - `CLAN_CATEGORY_ID` – opcionális kategória ID
    - `DATA_FILE` – `/var/data/clans.json`, ha Persistent Disket csatolsz
