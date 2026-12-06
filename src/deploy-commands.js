@@ -3,10 +3,16 @@ require("dotenv").config();
 const { REST, Routes } = require("discord.js");
 const commands = require("./commands");
 
-const { DISCORD_TOKEN, CLIENT_ID, GUILD_ID } = process.env;
+const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
+const CLIENT_ID = process.env.CLIENT_ID || "1579115692437803121";
+const GUILD_ID = process.env.GUILD_ID;
 
-if (!DISCORD_TOKEN || !CLIENT_ID || !GUILD_ID) {
-  console.error("Hiányzó .env beállítás: DISCORD_TOKEN, CLIENT_ID vagy GUILD_ID.");
+const missing = [];
+if (!DISCORD_TOKEN) missing.push("DISCORD_TOKEN");
+if (!GUILD_ID) missing.push("GUILD_ID");
+
+if (missing.length) {
+  console.error("Hiányzó Render Environment változó(k): " + missing.join(", "));
   process.exit(1);
 }
 
