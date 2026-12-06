@@ -23,7 +23,7 @@ if (!TOKEN || !GUILD_ID) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers]
+  intents: [GatewayIntentBits.Guilds]
 });
 
 function loadData() {
@@ -355,4 +355,4 @@ client.on("interactionCreate", async interaction => {
   }
 });
 
-client.login(TOKEN);
+client.login(TOKEN).catch(error => {\n  console.error("Discord bejelentkezési hiba:", error);\n  process.exit(1);\n});
