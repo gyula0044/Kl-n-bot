@@ -240,7 +240,7 @@ const webServer = http.createServer(async (req, res) => {
   }
   res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Not found");
 });
-webServer.listen(Number(process.env.PORT || 3000), "0.0.0.0", () => console.log("RGB színválasztó web szerver elindult."));
+webServer.listen(3000, "0.0.0.0", () => console.log("RGB színválasztó web szerver elindult."));
 
 client.once("ready", () => { console.log("Bejelentkezve: " + client.user.tag); console.log("Klán Bot elindult."); });
 
