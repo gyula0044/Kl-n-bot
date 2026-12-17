@@ -1,6 +1,8 @@
 require("dotenv").config();
 const fs = require("node:fs");
 const path = require("node:path");
+const http = require("node:http");
+const crypto = require("node:crypto");
 const {
   Client, GatewayIntentBits, PermissionFlagsBits, ChannelType, EmbedBuilder,
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder,
@@ -63,13 +65,13 @@ function panel() {
   ] };
 }
 
-async function createClan(guild, user, name) {
+async function createClan(guild, user, name, color = "#D4AF37") {
   if (name.length < 2 || name.length > 24) throw new Error("A klán neve 2 és 24 karakter közötti legyen.");
   if (memberClan(guild.id, user.id)) throw new Error("Már tagja vagy egy klánnak.");
   if (Object.values(clans).some(c => c.guildId === guild.id && slug(c.name) === slug(name))) throw new Error("Már létezik ilyen nevű klán.");
   let role, category, chat, lobby;
   try {
-    role = await guild.roles.create({ name: name + " klán tag", color: 0xD4AF37, reason: "Klán létrehozása: " + name });
+    role = await guild.roles.create({ name: name + " klán tag", color: Number.parseInt(color.slice(1), 16), reason: "Klán létrehozása: " + name });
     const bot = await guild.members.fetchMe();
     category = await guild.channels.create({
       name: name + " klán részleg", type: ChannelType.GuildCategory,
@@ -167,6 +169,79 @@ function createdMessage(name, made) {
     )] };
 }
 
+
+const WEB_BASE_URL = process.env.WEB_BASE_URL || "https://klan-bot-production-20a51dec.up.railway.app";
+const usedColorTokens = new Set();
+function makeColorToken(payload) {
+  const data = Buffer.from(JSON.stringify({ ...payload, exp: Date.now() + 10 * 60 * 1000 })).toString("base64url");
+  const sig = crypto.createHmac("sha256", TOKEN).update(data).digest("base64url");
+  return data + "." + sig;
+}
+function readColorToken(token) {
+  if (typeof token !== "string" || usedColorTokens.has(token)) throw new Error("Ez a színválasztó link már lejárt vagy felhasználták.");
+  const parts = token.split(".");
+  if (parts.length !== 2) throw new Error("Érvénytelen színválasztó link.");
+  const expected = crypto.createHmac("sha256", TOKEN).update(parts[0]).digest();
+  let actual;
+  try { actual = Buffer.from(parts[1], "base64url"); } catch { throw new Error("Érvénytelen színválasztó link."); }
+  if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) throw new Error("Érvénytelen színválasztó link.");
+  const payload = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+  if (!payload.exp || payload.exp < Date.now()) throw new Error("A színválasztó link lejárt. Indítsd újra a klán létrehozását.");
+  return payload;
+}
+function colorPickerPage(token) {
+  const safeToken = JSON.stringify(token);
+  return `<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Klán rang színválasztó</title>
+  <style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#252b3b,#10131b 65%);color:#fff;font:16px system-ui;display:grid;place-items:center;padding:20px}.card{width:min(100%,440px);background:#1b2030;border:1px solid #394158;border-radius:22px;padding:24px;box-shadow:0 20px 70px #0008;text-align:center}h1{font-size:23px;margin:0 0 8px}p{color:#b8c0d4;margin:0 0 18px}.wheel-wrap{display:grid;place-items:center;margin:10px auto 16px}canvas{width:min(78vw,320px);height:min(78vw,320px);touch-action:none;cursor:crosshair}.preview{height:48px;border-radius:12px;border:1px solid #ffffff44;margin:12px 0}.hex{font:600 18px ui-monospace;background:#111522;border:1px solid #424b63;border-radius:10px;padding:10px;width:150px;color:white;text-align:center}.row{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0}.btn{border:0;border-radius:12px;background:#d4af37;color:#171717;font-weight:800;padding:14px 20px;width:100%;font-size:16px;cursor:pointer}.btn:disabled{opacity:.5}.hint{font-size:12px;color:#929db5;margin-top:12px}</style></head><body><main class="card"><h1>🎨 Rang színének kiválasztása</h1><p>Válassz egy színt a kör alakú RGB színkeréken!</p><div class="wheel-wrap"><canvas id="wheel" width="320" height="320"></canvas></div><div class="row"><span>Világosság</span><input id="light" type="range" min="25" max="100" value="85"></div><div id="preview" class="preview"></div><div class="row"><label for="hex">HEX</label><input id="hex" class="hex" value="#D4AF37" maxlength="7"></div><button id="save" class="btn">Rang létrehozása ezzel a színnel</button><div class="hint">A link 10 percig használható, és csak egyszer küldhető be.</div><div id="status" class="hint"></div></main>
+  <script>
+  const token=${safeToken},c=document.getElementById('wheel'),ctx=c.getContext('2d'),hex=document.getElementById('hex'),light=document.getElementById('light'),preview=document.getElementById('preview'),save=document.getElementById('save'),status=document.getElementById('status');let hue=45;
+  function color(){return '#'+[hue,100,Number(light.value)].map((v,i)=>{if(i===0)return v;return v}).join(',')}
+  function hsvToHex(h,s,v){s/=100;v/=100;let f=(n,k=(n+h/60)%6)=>v-v*s*Math.max(Math.min(k,4-k,1),0);return '#'+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('').toUpperCase()}
+  function draw(){ctx.clearRect(0,0,320,320);for(let a=0;a<360;a++){ctx.beginPath();ctx.strokeStyle='hsl('+a+',100%,50%)';ctx.lineWidth=28;ctx.arc(160,160,132,(a-90)*Math.PI/180,(a+1-90)*Math.PI/180);ctx.stroke()}ctx.beginPath();ctx.arc(160,160,111,0,Math.PI*2);ctx.fillStyle='#252b3b';ctx.fill();ctx.beginPath();ctx.arc(160,160,132,0,Math.PI*2);ctx.strokeStyle='#ffffff33';ctx.lineWidth=1;ctx.stroke();const a=(hue-90)*Math.PI/180;ctx.beginPath();ctx.arc(160+132*Math.cos(a),160+132*Math.sin(a),9,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=3;ctx.stroke();let col=hsvToHex(hue,100,light.value);hex.value=col;preview.style.background=col}
+  function pick(e){const r=c.getBoundingClientRect(),x=(e.clientX-r.left)*320/r.width-160,y=(e.clientY-r.top)*320/r.height-160;if(Math.hypot(x,y)<170&&Math.hypot(x,y)>92){hue=(Math.atan2(y,x)*180/Math.PI+90+360)%360;draw()}}
+  c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pick(e)});c.addEventListener('pointermove',e=>{if(e.buttons)pick(e)});light.addEventListener('input',draw);hex.addEventListener('input',()=>{if(/^#[0-9a-fA-F]{6}$/.test(hex.value))preview.style.background=hex.value});hex.addEventListener('change',()=>{if(/^#[0-9a-fA-F]{6}$/.test(hex.value)){let n=parseInt(hex.value.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;hue=d===0?0:max===r?60*((g-b)/d%6):max===g?60*((b-r)/d+2):60*((r-g)/d+4);hue=(hue+360)%360;light.value=Math.round(max/255*100);draw()}});draw();
+  save.addEventListener('click',async()=>{if(!/^#[0-9a-fA-F]{6}$/.test(hex.value)){status.textContent='Adj meg érvényes HEX színt.';return}save.disabled=true;status.textContent='Klán és rang létrehozása...';try{const r=await fetch('/api/clan-color',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,color:hex.value.toUpperCase()})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Hiba történt');document.querySelector('.card').innerHTML='<h1>✅ Klán létrehozva!</h1><p>A klánrang a kiválasztott színt kapta.</p><div class="preview" style="background:'+d.color+'"></div><p>'+d.message+'</p>'; }catch(e){status.textContent=e.message;save.disabled=false}});
+  </script></body></html>`;
+}
+function sendColorPicker(i, name) {
+  const token = makeColorToken({ guildId: i.guildId, userId: i.user.id, name });
+  const url = WEB_BASE_URL + "/color?token=" + encodeURIComponent(token);
+  return i.reply({ content: "🎨 **Válaszd ki a klánrang színét!**\nA gomb megnyitja a kör alakú RGB színválasztót. A link 10 percig érvényes.", components: [
+    new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel("RGB színválasztó megnyitása").setStyle(ButtonStyle.Link).setURL(url))
+  ], ephemeral: true });
+}
+const webServer = http.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  if (req.method === "GET" && url.pathname === "/color") {
+    const token = url.searchParams.get("token") || "";
+    try { readColorToken(token); res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }); res.end(colorPickerPage(token)); }
+    catch (e) { res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" }); res.end(e.message); }
+    return;
+  }
+  if (req.method === "POST" && url.pathname === "/api/clan-color") {
+    let raw = ""; req.on("data", chunk => { raw += chunk; if (raw.length > 4096) req.destroy(); });
+    req.on("end", async () => {
+      try {
+        const body = JSON.parse(raw || "{}"), payload = readColorToken(body.token);
+        if (!/^#[0-9A-Fa-f]{6}$/.test(body.color || "")) throw new Error("Érvénytelen színkód.");
+        const guild = await client.guilds.fetch(payload.guildId);
+        const user = await client.users.fetch(payload.userId);
+        usedColorTokens.add(body.token);
+        const made = await createClan(guild, user, payload.name, body.color.toUpperCase());
+        res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ color: body.color.toUpperCase(), message: payload.name + " klán elkészült. Visszatérhetsz a Discordra." }));
+        console.log("Klán létrehozva színválasztóval:", payload.name, body.color);
+      } catch (e) {
+        res.writeHead(400, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
+        res.end(JSON.stringify({ error: e.message || "Nem sikerült létrehozni a klánt." }));
+      }
+    });
+    return;
+  }
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" }); res.end("Not found");
+});
+webServer.listen(Number(process.env.PORT || 3000), "0.0.0.0", () => console.log("RGB színválasztó web szerver elindult."));
+
 client.once("ready", () => { console.log("Bejelentkezve: " + client.user.tag); console.log("Klán Bot elindult."); });
 
 client.on("interactionCreate", async i => {
@@ -176,8 +251,9 @@ client.on("interactionCreate", async i => {
     if (i.isChatInputCommand()) {
       if (i.commandName === "klan-panel") return i.reply({ ...panel(), ephemeral: false });
       if (i.commandName === "klan-letrehozas") {
-        await i.deferReply({ ephemeral: true });
-        return i.editReply(createdMessage(i.options.getString("nev", true).trim(), await createClan(guild, i.user, i.options.getString("nev", true).trim())));
+        const name = i.options.getString("nev", true).trim();
+        if (memberClan(guild.id, i.user.id)) return fail(i, "Már tagja vagy egy klánnak.");
+        return sendColorPicker(i, name);
       }
       if (i.commandName === "klan-meghivo" || i.commandName === "klan-kirugas") {
         const c = ownerClan(guild.id, i.user.id);
@@ -238,9 +314,9 @@ client.on("interactionCreate", async i => {
       if (i.customId === "cp:cancel") return i.update({ content: "A feloszlatás megszakítva.", components: [] });
     }
     if (i.isModalSubmit() && i.customId === "cm:create") {
-      await i.deferReply({ ephemeral: true });
       const name = i.fields.getTextInputValue("name").trim();
-      return i.editReply(createdMessage(name, await createClan(guild, i.user, name)));
+      if (memberClan(guild.id, i.user.id)) return fail(i, "Már tagja vagy egy klánnak.");
+      return sendColorPicker(i, name);
     }
     if (i.isUserSelectMenu()) {
       const c = ownerClan(guild.id, i.user.id);
