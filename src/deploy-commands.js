@@ -4,7 +4,7 @@ const { REST, Routes } = require("discord.js");
 const commands = require("./commands");
 
 const DISCORD_TOKEN = process.env.DISCORD_TOKEN;
-const CLIENT_ID = process.env.CLIENT_ID || "1579115692437803121";
+const CLIENT_ID = process.env.CLIENT_ID || "1578257707813707888";
 const GUILD_ID = process.env.GUILD_ID;
 
 const missing = [];
