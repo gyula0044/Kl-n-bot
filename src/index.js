@@ -14,7 +14,7 @@ const GUILD_ID = process.env.GUILD_ID;
 const DATA_FILE = path.resolve(process.env.DATA_FILE || path.join(__dirname, "..", "data", "clans.json"));
 if (!TOKEN || !GUILD_ID) { console.error("Hiányzó DISCORD_TOKEN vagy GUILD_ID."); process.exit(1); }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
 
 function loadData() {
   try {
@@ -243,6 +243,57 @@ const webServer = http.createServer(async (req, res) => {
 webServer.listen(3000, "0.0.0.0", () => console.log("RGB színválasztó web szerver elindult."));
 
 client.once("ready", () => { console.log("Bejelentkezve: " + client.user.tag); console.log("Klán Bot elindult."); });
+
+client.on("messageCreate", async message => {
+  try {
+    if (!message.guild || message.author.bot || message.guild.id !== GUILD_ID) return;
+    if (message.content.trim().toLowerCase() !== "!tagok") return;
+
+    const clan = memberClan(message.guild.id, message.author.id);
+    if (!clan) {
+      return message.reply("❌ Csak klántagként használhatod a !tagok parancsot.");
+    }
+
+    const role = await message.guild.roles.fetch(clan.roleId).catch(() => null);
+    if (!role) return message.reply("❌ A klánrang nem található.");
+
+    // Friss taglista lekérése, hogy ne csak a bot gyorsítótárában lévő tagok jelenjenek meg.
+    await message.guild.members.fetch();
+    const members = [...role.members.values()]
+      .filter(member => !member.user.bot)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, "hu"));
+
+    const header = "📢 **Klántagok – " + clan.name + "**\n" +
+      "🔔 " + role.toString() + "\n" +
+      "👥 **Tagok száma: " + members.length + "**";
+    const lines = members.length
+      ? members.map((member, index) => (index + 1) + ". <@" + member.id + ">")
+      : ["Jelenleg nincs tag ezen a rangon."];
+
+    // Discord üzenethossz-korlát miatt szükség esetén több nyilvános üzenetre bontjuk.
+    const chunks = [];
+    let current = header;
+    for (const line of lines) {
+      if ((current + "\n" + line).length > 1900) {
+        chunks.push(current);
+        current = line;
+      } else {
+        current += "\n" + line;
+      }
+    }
+    chunks.push(current);
+
+    for (let index = 0; index < chunks.length; index++) {
+      await message.channel.send({
+        content: chunks[index],
+        allowedMentions: { roles: index === 0 ? [role.id] : [], users: members.map(member => member.id), parse: [] }
+      });
+    }
+  } catch (error) {
+    console.error("!tagok parancs hiba:", error);
+    await message.reply("❌ Nem sikerült lekérni a klántagokat. Ellenőrizd a bot jogosultságait és az engedélyezett Discord Intents beállításokat.").catch(() => null);
+  }
+});
 
 client.on("interactionCreate", async i => {
   if (i.guildId !== GUILD_ID) return;
