@@ -286,7 +286,7 @@ client.on("messageCreate", async message => {
     for (let index = 0; index < chunks.length; index++) {
       await message.channel.send({
         content: chunks[index],
-        allowedMentions: { roles: index === 0 ? [role.id] : [], users: members.map(member => member.id), parse: [] }
+        allowedMentions: { roles: index === 0 ? [role.id] : [], parse: [] }
       });
     }
   } catch (error) {
