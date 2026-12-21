@@ -18,32 +18,47 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 
 async function recoverClanRegistryFromDiscord() {
   const guild = await client.guilds.fetch(GUILD_ID);
-  await Promise.all([guild.roles.fetch(), guild.channels.fetch(), guild.members.fetch()]);
+  const [fetchedRoles, fetchedChannels, fetchedMembers] = await Promise.all([
+    guild.roles.fetch(),
+    guild.channels.fetch(),
+    guild.members.fetch()
+  ]);
+  const roles = [...fetchedRoles.values()];
+  const channels = [...fetchedChannels.values()];
+  const members = [...fetchedMembers.values()];
+  const normalize = value => String(value || "")
+    .normalize("NFD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .toLocaleLowerCase("hu-HU")
+    .trim();
+  const clanRoles = roles.filter(role => normalize(role.name).endsWith(" klan tag"));
+  const categories = channels.filter(channel => channel.type === ChannelType.GuildCategory);
   let recovered = 0;
-  const suffix = " klán tag";
+  let skipped = 0;
 
-  for (const role of guild.roles.cache.values()) {
-    if (!role.name.toLocaleLowerCase("hu-HU").endsWith(suffix)) continue;
-    const name = role.name.slice(0, -suffix.length).trim();
-    if (!name) continue;
+  for (const role of clanRoles) {
+    const name = role.name.replace(/\\s+klán tag$/i, "").trim();
+    if (!name) { skipped++; continue; }
 
-    const category = guild.channels.cache.find(ch =>
-      ch.type === ChannelType.GuildCategory && ch.name === name + " klán részleg"
-    );
-    if (!category) continue;
+    const expectedCategory = normalize(name + " klán részleg");
+    const category = categories.find(channel => normalize(channel.name) === expectedCategory);
+    if (!category) { skipped++; continue; }
 
-    const children = [...guild.channels.cache.values()].filter(ch => ch.parentId === category.id);
-    const chat = children.find(ch => ch.type === ChannelType.GuildText && ch.name.includes("klán-chat"))
-      || children.find(ch => ch.type === ChannelType.GuildText);
-    const lobby = children.find(ch => ch.type === ChannelType.GuildVoice && ch.name === "➕・voice-szoba-létrehozó")
-      || children.find(ch => ch.type === ChannelType.GuildVoice);
+    const children = channels.filter(channel => channel.parentId === category.id);
+    const chat = children.find(channel =>
+      channel.type === ChannelType.GuildText && normalize(channel.name).includes("klan-chat")
+    ) || children.find(channel => channel.type === ChannelType.GuildText);
+    const lobby = children.find(channel =>
+      channel.type === ChannelType.GuildVoice && normalize(channel.name).includes("voice-szoba-letrehozo")
+    ) || children.find(channel => channel.type === ChannelType.GuildVoice);
+
+    const excludedIds = new Set([guild.id, role.id, client.user.id]);
     const ownerOverwrite = [...category.permissionOverwrites.cache.values()].find(overwrite =>
-      overwrite.type === 1 &&
-      overwrite.id !== client.user.id &&
+      !excludedIds.has(overwrite.id) &&
       overwrite.allow.has(PermissionFlagsBits.ViewChannel)
     );
     const ownerId = ownerOverwrite?.id;
-    if (!ownerId || !chat || !lobby) continue;
+    if (!ownerId || !chat || !lobby) { skipped++; continue; }
 
     if (!clans[role.id]) {
       clans[role.id] = {
@@ -54,8 +69,8 @@ async function recoverClanRegistryFromDiscord() {
         channelId: chat.id,
         lobbyVoiceId: lobby.id,
         tempVoiceIds: children
-          .filter(ch => ch.type === ChannelType.GuildVoice && ch.id !== lobby.id)
-          .map(ch => ch.id),
+          .filter(channel => channel.type === ChannelType.GuildVoice && channel.id !== lobby.id)
+          .map(channel => channel.id),
         ownerId,
         memberIds: [...role.members.keys()].filter(id => id !== ownerId),
         createdAt: role.createdAt?.toISOString() || new Date().toISOString()
@@ -64,14 +79,17 @@ async function recoverClanRegistryFromDiscord() {
     }
   }
 
-  if (recovered > 0) {
-    saveData();
-    console.log("Clan registry recovered from Discord:", recovered, "clan(s).");
-  } else {
-    console.log("Clan registry recovery complete; no missing clan records found.");
-  }
+  if (recovered > 0) saveData();
+  const registered = Object.values(clans).filter(clan => clan.guildId === guild.id).length;
+  console.log("Clan registry recovery audit:", JSON.stringify({
+    registered,
+    recovered,
+    clanRolesFound: clanRoles.length,
+    categoriesFound: categories.length,
+    guildMembersFetched: members.length,
+    skipped
+  }));
 }
-
 function loadData() {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
