@@ -286,7 +286,7 @@ client.on("messageCreate", async message => {
           const choices = available.length
             ? available.map(c => "• **" + c.name + "** — <@&" + c.roleId + ">").join("\n")
             : "Jelenleg nincs létrehozott klán.";
-          return message.reply("ℹ️ Bárki használhatja ezt a parancsot. A listázni kívánt klán megjelölése: !tagok @Klánrang.\n\n**Elérhető klánok:**\n" + choices);
+          return message.reply({ content: "ℹ️ Bárki használhatja ezt a parancsot. A listázni kívánt klán megjelölése: !tagok @Klánrang.\n\n**Elérhető klánok:**\n" + choices, allowedMentions: { parse: [] } });
         }
       }
     }
