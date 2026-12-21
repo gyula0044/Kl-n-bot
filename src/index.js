@@ -16,6 +16,62 @@ if (!TOKEN || !GUILD_ID) { console.error("Hiányzó DISCORD_TOKEN vagy GUILD_ID.
 
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers] });
 
+async function recoverClanRegistryFromDiscord() {
+  const guild = await client.guilds.fetch(GUILD_ID);
+  await Promise.all([guild.roles.fetch(), guild.channels.fetch(), guild.members.fetch()]);
+  let recovered = 0;
+  const suffix = " klán tag";
+
+  for (const role of guild.roles.cache.values()) {
+    if (!role.name.toLocaleLowerCase("hu-HU").endsWith(suffix)) continue;
+    const name = role.name.slice(0, -suffix.length).trim();
+    if (!name) continue;
+
+    const category = guild.channels.cache.find(ch =>
+      ch.type === ChannelType.GuildCategory && ch.name === name + " klán részleg"
+    );
+    if (!category) continue;
+
+    const children = [...guild.channels.cache.values()].filter(ch => ch.parentId === category.id);
+    const chat = children.find(ch => ch.type === ChannelType.GuildText && ch.name.includes("klán-chat"))
+      || children.find(ch => ch.type === ChannelType.GuildText);
+    const lobby = children.find(ch => ch.type === ChannelType.GuildVoice && ch.name === "➕・voice-szoba-létrehozó")
+      || children.find(ch => ch.type === ChannelType.GuildVoice);
+    const ownerOverwrite = [...category.permissionOverwrites.cache.values()].find(overwrite =>
+      overwrite.type === 1 &&
+      overwrite.id !== client.user.id &&
+      overwrite.allow.has(PermissionFlagsBits.ViewChannel)
+    );
+    const ownerId = ownerOverwrite?.id;
+    if (!ownerId || !chat || !lobby) continue;
+
+    if (!clans[role.id]) {
+      clans[role.id] = {
+        guildId: guild.id,
+        name,
+        roleId: role.id,
+        categoryId: category.id,
+        channelId: chat.id,
+        lobbyVoiceId: lobby.id,
+        tempVoiceIds: children
+          .filter(ch => ch.type === ChannelType.GuildVoice && ch.id !== lobby.id)
+          .map(ch => ch.id),
+        ownerId,
+        memberIds: [...role.members.keys()].filter(id => id !== ownerId),
+        createdAt: role.createdAt?.toISOString() || new Date().toISOString()
+      };
+      recovered++;
+    }
+  }
+
+  if (recovered > 0) {
+    saveData();
+    console.log("Clan registry recovered from Discord:", recovered, "clan(s).");
+  } else {
+    console.log("Clan registry recovery complete; no missing clan records found.");
+  }
+}
+
 function loadData() {
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
@@ -257,6 +313,7 @@ async function ensureClanRolesMentionable() {
 client.once("ready", async () => {
   console.log("Bejelentkezve: " + client.user.tag);
   console.log("Klán Bot elindult.");
+  await recoverClanRegistryFromDiscord().catch(error => console.error("Klánadatok visszaállítása Discordból:", error));
   await ensureClanRolesMentionable().catch(error => console.error("Klánrangok szinkronizálása:", error));
 });
 
@@ -340,6 +397,18 @@ client.on("interactionCreate", async i => {
   const guild = i.guild;
   try {
     if (i.isChatInputCommand()) {
+      if (i.commandName === "parancsok") {
+        const help = new EmbedBuilder().setColor(0xD4AF37)
+          .setTitle("📖 ROB RUN HUNGARY | Klán Bot – Parancsok")
+          .setDescription("Itt találod a klánkezelő bot használható parancsait.")
+          .addFields(
+            { name: "🛡️ Klánkezelés", value: "`/klan-panel` – Megnyitja a nyilvános klánkezelő panelt.\n`/klan-letrehozas nev:` – Új klánt hoz létre, és megnyitja a színválasztót.\n`/klan-info` – Megmutatja a saját klánod adatait." },
+            { name: "👥 Tagkezelés", value: "`/klan-meghivo tag:` – Meghív egy tagot a saját klánodba.\n`/klan-kirugas tag:` – Eltávolít egy tagot a saját klánodból.\n`!tagok @Klánrang` – Nyilvánosan kilistázza a megjelölt klán tagjait." },
+            { name: "⚙️ Vezetői és admin parancsok", value: "`/klan-feloszlatas megerosites:` – Megerősítés után feloszlatja a saját klánodat.\n`/klan-lista` – Adminisztrátoroknak kilistázza a szerver klánjait." },
+            { name: "🔐 Jogosultságok", value: "A panelt bárki megnyithatja, és a `!tagok` parancs is minden szervertagnak elérhető. Meghívni, kirúgni és feloszlatni csak a saját klán vezetője tud." }
+          ).setFooter({ text: "Rob Run Hungary • Klán Bot" });
+        return i.reply({ embeds: [help], ephemeral: true });
+      }
       if (i.commandName === "klan-panel") return i.reply({ ...panel(), ephemeral: false });
       if (i.commandName === "klan-letrehozas") {
         const name = i.options.getString("nev", true).trim();
