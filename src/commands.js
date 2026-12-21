@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require("discord.js");
 const commands = [
-  new SlashCommandBuilder().setName("parancsok").setDescription("Kil istázza a bot parancsait és azok használatát."),
+  new SlashCommandBuilder().setName("parancsok").setDescription("Listázza a bot parancsait és azok használatát."),
   new SlashCommandBuilder().setName("klan-panel").setDescription("Megjeleníti a klánkezelő panelt.").setDefaultMemberPermissions(null),
   new SlashCommandBuilder().setName("klan-letrehozas").setDescription("Új klánt hoz létre saját ranggal, kategóriával és hangszobákkal.").addStringOption(o => o.setName("nev").setDescription("A klán neve (2–24 karakter)").setMinLength(2).setMaxLength(24).setRequired(true)),
   new SlashCommandBuilder().setName("klan-meghivo").setDescription("Meghív egy Discord-tagot a saját klánodba.").addUserOption(o => o.setName("tag").setDescription("A meghívni kívánt Discord-tag").setRequired(true)),
