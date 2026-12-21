@@ -27,7 +27,7 @@ async function recoverClanRegistryFromDiscord() {
   const channels = [...fetchedChannels.values()].filter(Boolean);
   const members = [...fetchedMembers.values()].filter(Boolean);
   const normalize = value => String(value || "")
-    .normalize("NFD")
+    .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("hu-HU")
     .trim();
