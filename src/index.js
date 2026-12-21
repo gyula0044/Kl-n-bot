@@ -71,7 +71,7 @@ async function createClan(guild, user, name, color = "#D4AF37") {
   if (Object.values(clans).some(c => c.guildId === guild.id && slug(c.name) === slug(name))) throw new Error("Már létezik ilyen nevű klán.");
   let role, category, chat, lobby;
   try {
-    role = await guild.roles.create({ name: name + " klán tag", color: Number.parseInt(color.slice(1), 16), reason: "Klán létrehozása: " + name });
+    role = await guild.roles.create({ name: name + " klán tag", color: Number.parseInt(color.slice(1), 16), mentionable: true, reason: "Klán létrehozása: " + name });
     const bot = await guild.members.fetchMe();
     category = await guild.channels.create({
       name: name + " klán részleg", type: ChannelType.GuildCategory,
@@ -242,29 +242,69 @@ const webServer = http.createServer(async (req, res) => {
 });
 webServer.listen(3000, "0.0.0.0", () => console.log("RGB színválasztó web szerver elindult."));
 
-client.once("ready", () => { console.log("Bejelentkezve: " + client.user.tag); console.log("Klán Bot elindult."); });
+async function ensureClanRolesMentionable() {
+  const guild = await client.guilds.fetch(GUILD_ID);
+  for (const clan of Object.values(clans).filter(c => c.guildId === GUILD_ID)) {
+    const role = await guild.roles.fetch(clan.roleId).catch(() => null);
+    if (role && !role.mentionable) {
+      await role.setMentionable(true, "A klánrangot minden szervertag megjelölheti").catch(error =>
+        console.error("Nem sikerült engedélyezni a klánrang megjelölését:", clan.name, error.message)
+      );
+    }
+  }
+}
+
+client.once("ready", async () => {
+  console.log("Bejelentkezve: " + client.user.tag);
+  console.log("Klán Bot elindult.");
+  await ensureClanRolesMentionable().catch(error => console.error("Klánrangok szinkronizálása:", error));
+});
 
 client.on("messageCreate", async message => {
   try {
     if (!message.guild || message.author.bot || message.guild.id !== GUILD_ID) return;
-    if (message.content.trim().toLowerCase() !== "!tagok") return;
+    const command = message.content.trim();
+    if (!/^!tagok(?:\\s|$)/i.test(command)) return;
 
-    const clan = memberClan(message.guild.id, message.author.id);
-    if (!clan) {
-      return message.reply("❌ Csak klántagként használhatod a !tagok parancsot.");
+    // Klántag a saját klánját kérheti le paraméter nélkül.
+    // Más szervertag a kívánt klánrang megjelölésével kérheti le: !tagok @Klánrang.
+    const mentionMatch = command.match(/^!tagok\\s+(?:<@&(\\d{17,20})>|(\\d{17,20}))\\s*$/i);
+    const requestedRoleId = message.mentions.roles.first()?.id || mentionMatch?.[1] || mentionMatch?.[2];
+    let clan;
+
+    if (requestedRoleId) {
+      clan = clans[requestedRoleId];
+      if (!clan || clan.guildId !== message.guild.id) {
+        return message.reply("❌ Ez a rang nem tartozik egy aktív klánhoz sem ezen a szerveren.");
+      }
+    } else {
+      clan = memberClan(message.guild.id, message.author.id);
+      if (!clan) {
+        const available = Object.values(clans).filter(c => c.guildId === message.guild.id);
+        if (available.length === 1) clan = available[0];
+        else {
+          const choices = available.length
+            ? available.map(c => "• **" + c.name + "** — <@&" + c.roleId + ">").join("\\n")
+            : "Jelenleg nincs létrehozott klán.";
+          return message.reply("ℹ️ Bárki használhatja ezt a parancsot. A listázni kívánt klán megjelölése: !tagok @Klánrang.\\n\\n**Elérhető klánok:**\\n" + choices);
+        }
+      }
     }
 
     const role = await message.guild.roles.fetch(clan.roleId).catch(() => null);
     if (!role) return message.reply("❌ A klánrang nem található.");
+    if (!role.mentionable) {
+      await role.setMentionable(true, "A klánrang nyilvános megjelölésének engedélyezése");
+    }
 
-    // Friss taglista lekérése, hogy ne csak a bot gyorsítótárában lévő tagok jelenjenek meg.
+    // Friss taglista lekérése, hogy minden jelenlegi rangviselő megjelenjen.
     await message.guild.members.fetch();
     const members = [...role.members.values()]
       .filter(member => !member.user.bot)
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "hu"));
 
-    const header = "📢 **Klántagok – " + clan.name + "**\n" +
-      "🔔 " + role.toString() + "\n" +
+    const header = "📢 **Klántagok – " + clan.name + "**\\n" +
+      "🔔 " + role.toString() + "\\n" +
       "👥 **Tagok száma: " + members.length + "**";
     const lines = members.length
       ? members.map((member, index) => (index + 1) + ". <@" + member.id + ">")
@@ -274,11 +314,11 @@ client.on("messageCreate", async message => {
     const chunks = [];
     let current = header;
     for (const line of lines) {
-      if ((current + "\n" + line).length > 1900) {
+      if ((current + "\\n" + line).length > 1900) {
         chunks.push(current);
         current = line;
       } else {
-        current += "\n" + line;
+        current += "\\n" + line;
       }
     }
     chunks.push(current);
