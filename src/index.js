@@ -44,7 +44,7 @@ async function fail(i, msg) {
 function panel() {
   const embed = new EmbedBuilder().setColor(0xD4AF37)
     .setTitle("⚔ ROB RUN HUNGARY | Klánkezelő panel")
-    .setDescription("A gombokkal kezelheted a klánodat. Létrehozáskor automatikusan elkészül a rang, a klánrészleg, a privát chat és a voice rendszer.")
+    .setDescription("A panelt minden szervertag megnyithatja. Klánt létrehozni és a saját klán adatait megtekinteni bárki jogosult tagként tudja; meghívás, kirúgás és feloszlatás csak a klánvezetőnek érhető el.")
     .addFields(
       { name: "🛡 Klán létrehozása", value: "Saját klán és részleg létrehozása.", inline: true },
       { name: "➕ Tag meghívása", value: "Új tag felvétele.", inline: true },
