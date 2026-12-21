@@ -38,7 +38,7 @@ async function recoverClanRegistryFromDiscord() {
   const roleAudit = [];
 
   for (const role of clanRoles) {
-    const name = role.name.replace(/\s*(?:\|\s*)?klán tag$/i, "").trim();
+    const name = role.name.replace(/^⬩\s*/, "").replace(/\s*(?:\|\s*)?klán tag$/i, "").trim();
     if (!name) {
       skipped++;
       roleAudit.push({ role: role.name, reason: "empty-clan-name" });
