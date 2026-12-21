@@ -81,11 +81,15 @@ async function recoverClanRegistryFromDiscord() {
 
   if (recovered > 0) saveData();
   const registered = Object.values(clans).filter(clan => clan.guildId === guild.id).length;
+  const candidateRoles = roles.filter(role => /klan|clan|tag/i.test(role.name)).map(role => role.name);
   console.log("Clan registry recovery audit:", JSON.stringify({
     registered,
     recovered,
+    roleCount: roles.length,
     clanRolesFound: clanRoles.length,
+    candidateRoles,
     categoriesFound: categories.length,
+    categoryNames: categories.map(category => category.name),
     guildMembersFetched: members.length,
     skipped
   }));
