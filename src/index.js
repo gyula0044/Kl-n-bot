@@ -28,7 +28,7 @@ async function recoverClanRegistryFromDiscord() {
   const members = [...fetchedMembers.values()].filter(Boolean);
   const normalize = value => String(value || "")
     .normalize("NFD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("hu-HU")
     .trim();
   const clanRoles = roles.filter(role => normalize(role.name).endsWith(" klan tag"));
@@ -37,7 +37,7 @@ async function recoverClanRegistryFromDiscord() {
   let skipped = 0;
 
   for (const role of clanRoles) {
-    const name = role.name.replace(/\\s+klán tag$/i, "").trim();
+    const name = role.name.replace(/\s+klán tag$/i, "").trim();
     if (!name) { skipped++; continue; }
 
     const expectedCategory = normalize(name + " klán részleg");
