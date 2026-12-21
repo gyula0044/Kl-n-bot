@@ -23,9 +23,9 @@ async function recoverClanRegistryFromDiscord() {
     guild.channels.fetch(),
     guild.members.fetch()
   ]);
-  const roles = [...fetchedRoles.values()];
-  const channels = [...fetchedChannels.values()];
-  const members = [...fetchedMembers.values()];
+  const roles = [...fetchedRoles.values()].filter(Boolean);
+  const channels = [...fetchedChannels.values()].filter(Boolean);
+  const members = [...fetchedMembers.values()].filter(Boolean);
   const normalize = value => String(value || "")
     .normalize("NFD")
     .replace(/[\\u0300-\\u036f]/g, "")
