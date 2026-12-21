@@ -35,14 +35,27 @@ async function recoverClanRegistryFromDiscord() {
   const categories = channels.filter(channel => channel.type === ChannelType.GuildCategory);
   let recovered = 0;
   let skipped = 0;
+  const roleAudit = [];
 
   for (const role of clanRoles) {
-    const name = role.name.replace(/\s+klán tag$/i, "").trim();
-    if (!name) { skipped++; continue; }
+    const name = role.name.replace(/\s*(?:\|\s*)?klán tag$/i, "").trim();
+    if (!name) {
+      skipped++;
+      roleAudit.push({ role: role.name, reason: "empty-clan-name" });
+      continue;
+    }
 
-    const expectedCategory = normalize(name + " klán részleg");
-    const category = categories.find(channel => normalize(channel.name) === expectedCategory);
-    if (!category) { skipped++; continue; }
+    const normalizedName = normalize(name);
+    const category = categories.find(channel => {
+      const categoryName = normalize(channel.name);
+      return categoryName === normalize(name + " klán részleg") ||
+        (categoryName.includes(normalizedName) && categoryName.includes("klan") && categoryName.includes("reszleg"));
+    });
+    if (!category) {
+      skipped++;
+      roleAudit.push({ role: role.name, clanName: name, reason: "category-not-found" });
+      continue;
+    }
 
     const children = channels.filter(channel => channel.parentId === category.id);
     const chat = children.find(channel =>
@@ -53,12 +66,25 @@ async function recoverClanRegistryFromDiscord() {
     ) || children.find(channel => channel.type === ChannelType.GuildVoice);
 
     const excludedIds = new Set([guild.id, role.id, client.user.id]);
-    const ownerOverwrite = [...category.permissionOverwrites.cache.values()].find(overwrite =>
+    const visibleOverwrites = [...category.permissionOverwrites.cache.values()].filter(overwrite =>
       !excludedIds.has(overwrite.id) &&
       overwrite.allow.has(PermissionFlagsBits.ViewChannel)
     );
+    const ownerOverwrite = visibleOverwrites.find(overwrite => overwrite.type === 1) || visibleOverwrites[0];
     const ownerId = ownerOverwrite?.id;
-    if (!ownerId || !chat || !lobby) { skipped++; continue; }
+    if (!ownerId || !chat || !lobby) {
+      skipped++;
+      roleAudit.push({
+        role: role.name,
+        clanName: name,
+        category: category.name,
+        visibleMemberOverwrites: visibleOverwrites.length,
+        textChannelFound: !!chat,
+        voiceChannelFound: !!lobby,
+        reason: !ownerId ? "owner-overwrite-not-found" : !chat ? "clan-chat-not-found" : "voice-lobby-not-found"
+      });
+      continue;
+    }
 
     if (!clans[role.id]) {
       clans[role.id] = {
@@ -77,21 +103,20 @@ async function recoverClanRegistryFromDiscord() {
       };
       recovered++;
     }
+    roleAudit.push({ role: role.name, clanName: name, category: category.name, result: clans[role.id] ? "registered" : "not-registered" });
   }
 
   if (recovered > 0) saveData();
   const registered = Object.values(clans).filter(clan => clan.guildId === guild.id).length;
-  const candidateRoles = roles.filter(role => /klan|clan|tag/i.test(role.name)).map(role => role.name);
   console.log("Clan registry recovery audit:", JSON.stringify({
     registered,
     recovered,
     roleCount: roles.length,
     clanRolesFound: clanRoles.length,
-    candidateRoles,
     categoriesFound: categories.length,
-    categoryNames: categories.map(category => category.name),
     guildMembersFetched: members.length,
-    skipped
+    skipped,
+    roleAudit
   }));
 }
 function loadData() {
