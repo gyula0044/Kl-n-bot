@@ -12,6 +12,7 @@ Magyar nyelvű ROB RUN Discord klánkezelő bot Discord.js v14 alapon. A bot a D
 | `/klan-feloszlatas megerosites:` | Megerősítés után törli a klán rangját, szobáját és nyilvántartását |
 | `/klan-info` | Megmutatja a saját klán adatait és tagjait |
 | `/klan-lista` | Adminisztrátori jogosultsággal kilistázza a szerver klánjait |
+| `/parancsok` | Súgót ad a bot parancsairól és jogosultságairól |
 | `!tagok [@klánrang]` | Bárki lekérheti a megjelölt klán taglistáját; klántagként paraméter nélkül a saját klánod listáját kapod |
 
 Egy felhasználó egyszerre egy klánhoz tartozhat. Meghívni, kirúgni és feloszlatni a klánt csak az adott klán vezetője tudja. A !tagok parancs minden szervertag számára elérhető; a klánrangok mindenki által megjelölhetők. A klánszobát csak a klán rangjával rendelkező tagok és a vezető látják.
@@ -37,10 +38,10 @@ A Start Command induláskor regisztrálja a slash parancsokat, majd elindítja a
 
 ## Klánadatok tartós tárolása
 
-A klánok adatai a JSON-fájlban tárolódnak. Renderen az alapértelmezett fájlrendszer nem tartós, ezért a szerver újraindítása vagy újratelepítése után az adatok elveszhetnek. A megőrzéshez csatolj Persistent Disket a Background Workerhez:
+A klánok adatai a Railway Volume-on tárolódnak a `/data/clans.json` fájlban. Renderen az alapértelmezett fájlrendszer nem tartós, ezért a szerver újraindítása vagy újratelepítése után az adatok elveszhetnek. A megőrzéshez csatolj Persistent Disket a Background Workerhez:
 
-- Mount Path: `/var/data`
-- Environment variable: `DATA_FILE=/var/data/clans.json`
+- Railway Volume mount: `/data`
+- Environment variable: `DATA_FILE=/data/clans.json`
 
 A Persistent Disk elérhetősége és díja a Render aktuális csomagjától függ; a szolgáltatás létrehozásakor ellenőrizd a Dashboardon.
 
