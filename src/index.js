@@ -264,11 +264,11 @@ client.on("messageCreate", async message => {
   try {
     if (!message.guild || message.author.bot || message.guild.id !== GUILD_ID) return;
     const command = message.content.trim();
-    if (!/^!tagok(?:\\s|$)/i.test(command)) return;
+    if (!/^!tagok(?:\s|$)/i.test(command)) return;
 
     // Klántag a saját klánját kérheti le paraméter nélkül.
     // Más szervertag a kívánt klánrang megjelölésével kérheti le: !tagok @Klánrang.
-    const mentionMatch = command.match(/^!tagok\\s+(?:<@&(\\d{17,20})>|(\\d{17,20}))\\s*$/i);
+    const mentionMatch = command.match(/^!tagok\s+(?:<@&(\d{17,20})>|(\d{17,20}))\s*$/i);
     const requestedRoleId = message.mentions.roles.first()?.id || mentionMatch?.[1] || mentionMatch?.[2];
     let clan;
 
@@ -284,9 +284,9 @@ client.on("messageCreate", async message => {
         if (available.length === 1) clan = available[0];
         else {
           const choices = available.length
-            ? available.map(c => "• **" + c.name + "** — <@&" + c.roleId + ">").join("\\n")
+            ? available.map(c => "• **" + c.name + "** — <@&" + c.roleId + ">").join("\n")
             : "Jelenleg nincs létrehozott klán.";
-          return message.reply("ℹ️ Bárki használhatja ezt a parancsot. A listázni kívánt klán megjelölése: !tagok @Klánrang.\\n\\n**Elérhető klánok:**\\n" + choices);
+          return message.reply("ℹ️ Bárki használhatja ezt a parancsot. A listázni kívánt klán megjelölése: !tagok @Klánrang.\n\n**Elérhető klánok:**\n" + choices);
         }
       }
     }
@@ -303,8 +303,8 @@ client.on("messageCreate", async message => {
       .filter(member => !member.user.bot)
       .sort((a, b) => a.displayName.localeCompare(b.displayName, "hu"));
 
-    const header = "📢 **Klántagok – " + clan.name + "**\\n" +
-      "🔔 " + role.toString() + "\\n" +
+    const header = "📢 **Klántagok – " + clan.name + "**\n" +
+      "🔔 " + role.toString() + "\n" +
       "👥 **Tagok száma: " + members.length + "**";
     const lines = members.length
       ? members.map((member, index) => (index + 1) + ". <@" + member.id + ">")
@@ -314,11 +314,11 @@ client.on("messageCreate", async message => {
     const chunks = [];
     let current = header;
     for (const line of lines) {
-      if ((current + "\\n" + line).length > 1900) {
+      if ((current + "\n" + line).length > 1900) {
         chunks.push(current);
         current = line;
       } else {
-        current += "\\n" + line;
+        current += "\n" + line;
       }
     }
     chunks.push(current);
