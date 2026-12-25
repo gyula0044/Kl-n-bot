@@ -260,11 +260,21 @@ client.once("ready", async () => {
   await ensureClanRolesMentionable().catch(error => console.error("Klánrangok szinkronizálása:", error));
 });
 
+// Ugyanazt a Discord-üzenetet egy futó példány csak egyszer dolgozza fel.
+const processedTagokMessages = new Map();
 client.on("messageCreate", async message => {
   try {
     if (!message.guild || message.author.bot || message.guild.id !== GUILD_ID) return;
     const command = message.content.trim();
     if (!/^!tagok(?:\s|$)/i.test(command)) return;
+    if (processedTagokMessages.has(message.id)) return;
+    processedTagokMessages.set(message.id, Date.now());
+    if (processedTagokMessages.size > 2000) {
+      const cutoff = Date.now() - 10 * 60 * 1000;
+      for (const [id, timestamp] of processedTagokMessages) {
+        if (timestamp < cutoff) processedTagokMessages.delete(id);
+      }
+    }
 
     // Klántag a saját klánját kérheti le paraméter nélkül.
     // Más szervertag a kívánt klánrang megjelölésével kérheti le: !tagok @Klánrang.
@@ -299,9 +309,16 @@ client.on("messageCreate", async message => {
 
     // Friss taglista lekérése, hogy minden jelenlegi rangviselő megjelenjen.
     await message.guild.members.fetch();
-    const members = [...role.members.values()]
-      .filter(member => !member.user.bot)
-      .sort((a, b) => a.displayName.localeCompare(b.displayName, "hu"));
+    // Discord ID alapján deduplikálunk: egy felhasználó csak egyszer jelenhet meg,
+    // akkor is, ha a későbbiekben több lekérési forrásból kerülne a listába.
+    const uniqueMembers = new Map();
+    for (const member of role.members.values()) {
+      if (!member.user.bot && !uniqueMembers.has(member.id)) {
+        uniqueMembers.set(member.id, member);
+      }
+    }
+    const members = [...uniqueMembers.values()]
+      .sort((a, b) => a.displayName.localeCompare(b.displayName, "hu") || a.id.localeCompare(b.id));
 
     const header = "📢 **Klántagok – " + clan.name + "**\n" +
       "🔔 " + role.toString() + "\n" +
