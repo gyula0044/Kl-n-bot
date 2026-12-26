@@ -10,11 +10,10 @@ Magyar nyelvű ROB RUN Discord klánkezelő bot Discord.js v14 alapon. A bot a D
 | `/klan-meghivo tag:` | Meghív egy tagot, kiosztja neki a klánrangot és hozzáférést ad a szobához |
 | `/klan-kirugas tag:` | Eltávolít egy tagot, leveszi róla a klánrangot |
 | `/klan-feloszlatas megerosites:` | Megerősítés után törli a klán rangját, szobáját és nyilvántartását |
-| `/klan-info` | Megmutatja a saját klán adatait és tagjait |
+| `/klan-info` | Megmutatja a saját klán adatait |
 | `/klan-lista` | Adminisztrátori jogosultsággal kilistázza a szerver klánjait |
-| `!tagok [@klánrang]` | Bárki lekérheti a megjelölt klán taglistáját; klántagként paraméter nélkül a saját klánod listáját kapod |
 
-Egy felhasználó egyszerre egy klánhoz tartozhat. Meghívni, kirúgni és feloszlatni a klánt csak az adott klán vezetője tudja. A !tagok parancs minden szervertag számára elérhető; a klánrangok mindenki által megjelölhetők. A klánszobát csak a klán rangjával rendelkező tagok és a vezető látják.
+Egy felhasználó egyszerre egy klánhoz tartozhat. Meghívni, kirúgni és feloszlatni a klánt csak az adott klán vezetője tudja. A klánszobát csak a klán rangjával rendelkező tagok és a vezető látják.
 
 ## Render telepítés
 
